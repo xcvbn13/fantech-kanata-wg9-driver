@@ -211,6 +211,11 @@ DPI_CODES = {0x02: 600, 0x40: 800, 0x41: 1000, 0x42: 1200,
 # per-profile poll-rate code -> option index (0x4198a0 setter / 0x419900 getter)
 POLL_CODES = {0x0F: 0, 0x04: 1, 0x02: 2, 0x01: 3}
 
+# per-profile turbo ("ONTOGO") response time: wire byte -> milliseconds.
+# Setter 0x4197a0 / getter 0x4197c0; stored at bank6 0x683 + 16*profile.
+TURBO_CODES = {0x02: 2, 0x41: 65, 0x7D: 125, 0xBE: 190}
+TURBO_BY_MS = {v: k for k, v in TURBO_CODES.items()}
+
 # X/Y sensitivity: 11 levels (index 0..10, 5 = neutral) <-> wire byte.
 # Table + inverse decoder 0x42d9d0 in UserTools.exe.
 SENS_BYTE = {0: 0x1A, 1: 0x15, 2: 0x25, 3: 0x35, 4: 0x45, 5: 0x11,
@@ -227,7 +232,7 @@ def decode_profiles(buf):
 
     bank6 + 0x680 (stride 0x10, per profile):
         byte 0 = X sensitivity, byte 1 = Y sensitivity (SENS_BYTE table),
-        byte 3 = profile mode
+        byte 3 = turbo response time (TURBO_CODES)
     bank6 + 0x6e0 (stride 8, per profile): 6 DPI stage codes + 2 pad
     bank5 + 0x5e0 (stride 8, per profile): f0 <poll> 11 00 <color24> ff
     """
@@ -238,6 +243,7 @@ def decode_profiles(buf):
         dpi = buf[0x6E0 + p * 8:0x6E0 + p * 8 + 6]
         rec = buf[0x5E0 + p * 8:0x5E0 + p * 8 + 8]
         sens = buf[0x680 + p * 0x10:0x680 + p * 0x10 + 2]
+        turbo = buf[0x683 + p * 0x10]
         stages = [DPI_CODES.get(c) for c in dpi]
         stages = [s for s in stages if s is not None]
         out.append({
@@ -246,6 +252,7 @@ def decode_profiles(buf):
             "poll": POLL_CODES.get(rec[1], rec[1]),
             "x": SENS_IDX.get(sens[0]),
             "y": SENS_IDX.get(sens[1]),
+            "turbo": TURBO_CODES.get(turbo, turbo),
         })
     return out
 
@@ -254,7 +261,7 @@ def print_profiles(buf):
     for pf in decode_profiles(buf):
         dpi = " / ".join(str(d) for d in pf["dpi"]) or "(none)"
         print(f"  profile {pf['profile']}: DPI [{dpi}]  poll-index {pf['poll']}"
-              f"  X={pf['x']} Y={pf['y']} (0..10, 5=neutral)")
+              f"  X={pf['x']} Y={pf['y']}  turbo={pf['turbo']}ms")
 
 
 

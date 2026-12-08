@@ -3,11 +3,15 @@
 
 Edits the stored per-profile settings in the mouse flash:
   bank6 0x680  X/Y sensitivity (11 levels, -5..+5)
+  bank6 0x683  turbo response time (2/65/125/190 ms)
   bank6 0x6e0  6 DPI stages (PAN3610 codes)
   bank5 0x5e0  polling rate (125/250/500/1000 Hz)
 
 Only settings whose wire format is confirmed are exposed. Button remap is
-not implemented (button map not fully decoded yet).
+not implemented (button map not fully decoded yet). The vendor's other
+"System Setting" sliders (double-click, pointer/scroll speed, enhanced
+pointer precision, scroll-1-page) are Windows-only registry settings
+(MSSysSet.dll), *not* stored on the mouse, so they are not exposed here.
 """
 import glob
 import os
@@ -24,6 +28,7 @@ DPI_TO_CODE = {v: k for k, v in probe.DPI_CODES.items()}
 DPI_CHOICES = sorted(probe.DPI_CODES.values())
 POLL_BY_IDX = {v: k for k, v in probe.POLL_CODES.items()}  # index -> wire byte
 POLL_HZ = {0: "125 Hz", 1: "250 Hz", 2: "500 Hz", 3: "1000 Hz"}
+TURBO_MS = sorted(probe.TURBO_CODES.values())  # 2, 65, 125, 190
 
 STYLE = """
 QWidget { background: #0d0d0f; color: #d8d8d8; font-size: 13px; }
@@ -186,6 +191,7 @@ class Window(QtWidgets.QWidget):
     def _sys_tab(self):
         w = QtWidgets.QWidget()
         v = QtWidgets.QVBoxLayout(w)
+
         box = QtWidgets.QGroupBox("Polling Rate")
         g = QtWidgets.QVBoxLayout(box)
         self.poll = []
@@ -196,6 +202,34 @@ class Window(QtWidgets.QWidget):
             g.addWidget(rb)
             self.poll.append(rb)
         v.addWidget(box)
+
+        tbox = QtWidgets.QGroupBox("Turbo Speed")
+        tg = QtWidgets.QVBoxLayout(tbox)
+        self.turbo = []
+        tgroup = QtWidgets.QButtonGroup(self)
+        for ms in TURBO_MS:
+            rb = QtWidgets.QRadioButton(f"{ms} ms")
+            tgroup.addButton(rb, ms)
+            tg.addWidget(rb)
+            self.turbo.append(rb)
+        v.addWidget(tbox)
+
+        reset = QtWidgets.QPushButton("Factory Default / Reset")
+        reset.setEnabled(False)
+        reset.setToolTip("Belum diimplementasi: factory reset menyentuh seluruh "
+                         "profil/EEPROM, belum dipetakan. Sengaja dinonaktifkan "
+                         "agar tidak menghapus profil.")
+        v.addWidget(reset)
+
+        note = QtWidgets.QLabel(
+            "Catatan: Double-Click Speed, Pointer Movement, Horizontal/Vertical "
+            "Scrolling, Enhanced Pointer Precision, dan Scroll 1 Page adalah "
+            "setting registry Windows (MSSysSet.dll), bukan tersimpan di mouse. "
+            "Tidak tersedia di driver Linux ini.")
+        note.setWordWrap(True)
+        note.setStyleSheet("color: gray;")
+        v.addWidget(note)
+
         v.addStretch(1)
         return w
 
@@ -224,6 +258,9 @@ class Window(QtWidgets.QWidget):
         self.y.setValue(probe.SENS_IDX.get(self.b6[0x80 + p * 0x10 + 1], 5) - 5)
         pi = probe.POLL_CODES.get(self.b5[0xE0 + p * 8 + 1], 0)
         self.poll[pi].setChecked(True)
+        tm = probe.TURBO_CODES.get(self.b6[0x83 + p * 0x10])
+        for rb, ms in zip(self.turbo, TURBO_MS):
+            rb.setChecked(ms == tm)
 
     def refresh(self):
         try:
@@ -251,6 +288,9 @@ class Window(QtWidgets.QWidget):
             b6[0x81 + p * 0x10] = probe.SENS_BYTE[self.y.value() + 5]
             pi = next(i for i in range(4) if self.poll[i].isChecked())
             b5[0xE0 + p * 8 + 1] = POLL_BY_IDX[pi]
+            tms = next((ms for rb, ms in zip(self.turbo, TURBO_MS) if rb.isChecked()), None)
+            if tms is not None:
+                b6[0x83 + p * 0x10] = probe.TURBO_BY_MS[tms]
             nb5, nb6 = self.dev.write(bytes(b5), bytes(b6))
             if active and active[0] == p:
                 probe.select_profile(self.dev.fd, p, active[1])
@@ -260,6 +300,7 @@ class Window(QtWidgets.QWidget):
         self.b5, self.b6 = nb5, nb6
         ok = (nb6[0xE0 + p * 8:0xE0 + p * 8 + 6] == b6[0xE0 + p * 8:0xE0 + p * 8 + 6]
               and nb6[0x80 + p * 0x10:0x82 + p * 0x10] == b6[0x80 + p * 0x10:0x82 + p * 0x10]
+              and nb6[0x83 + p * 0x10] == b6[0x83 + p * 0x10]
               and nb5[0xE0 + p * 8 + 1] == b5[0xE0 + p * 8 + 1])
         self.status.setText("Applied and verified." if ok
                             else "Applied, but read-back MISMATCH.")

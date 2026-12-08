@@ -34,7 +34,7 @@ Not flat memory: banks are 16 × 0x100 ("addr" = `off`, `bank`). Only **banks
 - bank5 `0x5e0`: 4 × 8 **per-profile record** = `f0 <pollcode> 11 00 <color24> ff`;
   pollcode 0..3 ⇒ `0x0f/0x04/0x02/0x01` (`0x4198a0`, helper `0x419900`)
 - bank6 `0x600`: magic `12 34 56 78 9a bc ed 99`, VID/PID, UTF-16 name
-- bank6 `0x680`: **4 × 0x10 X/Y block** = `[x, y, ff, mode]` + pad
+- bank6 `0x680`: **4 × 0x10 X/Y block** = `[x, y, ff, turbo]` + pad
 - bank6 `0x6e0`: **4 × 8 DPI block** = 6 stage codes (PAN3610) + 2 pad
 - bank7 `0x700`: 17 × 8 button/action table (`01 00 <act> 11 11 11 ff ff`)
 - bank8 `0x8f8`: identity block
@@ -58,8 +58,9 @@ level -5 -4 -3 -2 -1  0  +1 +2 +3 +4 +5
 byte  1a 15 25 35 45 11 65 75 85 95 21
 ```
 
-Default = all `11` (neutral 0). Byte 3 in the same record = per-profile
-mode/option-group byte (same domain as `0x21/0x22`, e.g. `02`/`be`).
+Default = all `11` (neutral 0). Byte 3 in the same record = **turbo response
+time** ("ONTOGO"): `0x02=2ms  0x41=65ms  0x7d=125ms  0xbe=190ms` (setter
+`0x4197a0` / getter `0x4197c0`). Defaults: profile 1 = `be`, others `02`.
 
 Write of `0x21/0x22` confirmed **RAM-only + reversible** (flash unchanged).
 Apply flow: serialize settings → bank buffers `+0x2d4c8..` (`0x42f0c0+`) →
@@ -69,10 +70,16 @@ Apply flow: serialize settings → bank buffers `+0x2d4c8..` (`0x42f0c0+`) →
 ## Open / blocked
 
 - **X/Y sensitivity: solved** — bank6 `0x680`, 11-level table (see above).
+- **Turbo response time: solved** — bank6 `0x683 + 16·profile`, codes above.
 - Polling Hz labels inferred (0x0f=125 … 0x01=1000) but not bench-verified;
   DPI/poll writes use the same proven bank-write path.
 - Active DPI stage index *is* observable (`0x20.b5&7`).
-- `0x21/0x22` nibble channel = per-profile **mode/option-group** byte, NOT DPI.
+- `0x21/0x22` nibble channel carries the poll/mode bytes, NOT DPI.
+- Button remap still blocked (bank5 `0x500` / bank7 `0x700` map not decoded).
+- Vendor "System Setting" left panel (double-click, pointer/scroll speed,
+  enhanced pointer precision, scroll-1-page) is **Windows registry only**
+  (`MSSysSet.dll` + `SystemParametersInfoW`); not stored on the mouse.
+- Factory Default / Reset not decoded (whole-EEPROM reset); disabled in GUI.
 
 ## Usage
 
@@ -110,7 +117,7 @@ root is needed once the rule is installed.
 
 ### Packaging
 
-Source: `https://github.com/xcvbn13/fantech-kanata-wg9-driver` (tag `v0.1.0`).
+Source: `https://github.com/xcvbn13/fantech-kanata-wg9-driver` (tag `v0.2.0`).
 
 ```sh
 makepkg --printsrcinfo > .SRCINFO
