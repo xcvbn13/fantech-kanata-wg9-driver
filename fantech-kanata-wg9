@@ -1,0 +1,2 @@
+#!/bin/sh
+exec python3 /usr/lib/fantech-kanata-wg9/wg9gui.py "$@"

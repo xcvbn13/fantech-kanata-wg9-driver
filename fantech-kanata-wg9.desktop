@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Fantech Kanata Wireless WG9
+GenericName=Mouse Configurator
+Comment=Configure the Fantech Kanata Wireless WG9
+Exec=fantech-kanata-wg9
+Icon=input-mouse
+Terminal=false
+Categories=Settings;HardwareSettings;
+Keywords=mouse;gaming;fantech;kanata;

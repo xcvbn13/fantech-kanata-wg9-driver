@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+
+# Proprietary vendor software / screenshots — not redistributable
+Fantech Kanata Wireless WG9/
+Kanata_Wireless_WG9_Software_*.exe
+Screenshot Apps/
+
+# Build artifacts and dumps
+src/
+pkg/
+*.pkg.tar.*
+*.tar.gz
+*.bin

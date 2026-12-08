@@ -1,0 +1,3 @@
+# Fantech Kanata Wireless WG9 (32c2:001a) — grant the logged-in user access
+# to the vendor config hidraw node without root.
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="32c2", ATTRS{idProduct}=="001a", TAG+="uaccess"
